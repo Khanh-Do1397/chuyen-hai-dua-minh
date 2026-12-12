@@ -230,8 +230,22 @@ window.DU_LIEU={
   "start": "2022-07-28"
  }
 };
+window.NHAC_RIENG={"v": "b4429e48", "ten": "Elvis Presley - Can't Help Falling In Love"};
 /* Bản chỉ xem: đọc kỷ niệm từ du-lieu.js thay cho sổ trên Claude. */
 (()=>{const D=window.DU_LIEU,V=new Set(Object.values(D.memories).flatMap(m=>(m.videos||[]).map(v=>v.v)));
 window.TEP=id=>'anh/'+encodeURIComponent(id)+(V.has(id)?'.mp4':'.jpg');
 const doc=(id,x)=>({id,exists:!!x,data:()=>x}),db={collection:()=>({onSnapshot:f=>setTimeout(()=>f({empty:false,metadata:{},docs:Object.entries(D.memories).map(([k,v])=>doc(k,v))}))}),doc:()=>({onSnapshot:f=>setTimeout(()=>f(doc('couple',D.couple)))})};
 window.claude={use:async n=>n=='db'?db:n=='user'?{can:async()=>false}:null}})();
+/* Nhạc riêng: có chìa khóa (từ link #nhac=…, nhớ lại ở máy) thì mở khóa rồi thay bài; trục trặc gì cũng giữ nhạc thường. */
+(()=>{const N=window.NHAC_RIENG,au=document.querySelector('#au'),K='khoa-nhac';let k,xong=false;
+try{k=localStorage.getItem(K)}catch{}
+const link=()=>{const m=/^#nhac=([\w-]+)/.exec(location.hash);if(!m)return false;k=m[1];try{localStorage.setItem(K,k)}catch{}history.replaceState(history.state,'',location.pathname+location.search);return true};
+/* app.js tắt hẳn nhạc nếu play() của nó bị ngắt, nên chỉ thay bài khi nhạc đang dừng hoặc đã phát ổn (có tiếng, đủ dữ liệu, không đang nhỏ dần để nhường video). */
+const thay=url=>{const on=document.querySelector('#mu').classList.contains('on')&&!document.hidden,phat=!au.paused;
+if(phat&&!au.error&&(!on||au.readyState<3||!au.volume))return setTimeout(thay,250,url);
+au.src=url;if(phat&&on)au.play().catch(()=>{});document.querySelector('#tune').textContent=N.ten};
+const mo=async()=>{if(!N||!k||xong||!window.crypto?.subtle)return;const c=k;try{const r=await fetch('nhac-rieng.bin?v='+N.v);if(!r.ok)return;const b=await r.arrayBuffer();let a;
+try{const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(c.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0)),'AES-GCM',false,['decrypt']);a=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))}
+catch{if(k==c){k=null;try{localStorage.removeItem(K)}catch{}}return}
+if(xong)return;xong=true;thay(URL.createObjectURL(new Blob([a],{type:'audio/mpeg'})))}catch{}};
+link();mo();addEventListener('hashchange',()=>{if(link())mo()})})();
