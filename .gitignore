@@ -2,3 +2,5 @@
 /*
 !/.gitignore
 !/docs/
+!/index.html
+!/.nojekyll
